@@ -5,9 +5,10 @@ A production-quality C++20 implementation of a multithreaded task scheduler feat
 ## Features
 
 - **Work-Stealing Algorithm**: Idle workers automatically steal tasks from busy workers
-- **Modern C++20**: Uses `std::jthread`, `std::stop_token`, and modern atomics
+- **Modern C++20**: Uses modern C++20 atomics and memory ordering primitives
+- **Chase-Lev Deque**: Lock-free work-stealing queue based on the Chase-Lev algorithm
 - **Cache-Line Alignment**: Prevents false sharing for optimal performance
-- **Lock-Free Operations**: Minimal contention with atomic operations
+- **Lock-Free Operations**: Non-blocking queue operations using compare-and-swap
 - **RAII Design**: Automatic resource management for threads and queues
 - **Graceful Shutdown**: Proper queue draining and thread cleanup
 
@@ -139,7 +140,7 @@ struct SchedulerStats {
 ### Requirements
 
 - CMake 3.16+
-- C++20 compatible compiler (GCC 11+, Clang 13+)
+- GCC 14+ (validated compiler; Clang may have compatibility issues with C++20 headers)
 - pthreads
 
 ### Build Commands
@@ -212,10 +213,10 @@ struct alignas(CACHE_LINE_SIZE) CacheLineAligned {
 
 ### Thread Safety
 
-- Lock-free size tracking with `std::atomic`
-- Mutex-protected queue operations for correctness
-- `std::stop_token` for cooperative cancellation
-- RAII-based resource management
+- Lock-free Chase-Lev work-stealing deque with atomic operations
+- Memory ordering barriers for correct synchronization
+- Atomic stop flag for cooperative thread cancellation
+- RAII-based resource management with proper thread joining
 
 ### Work-Stealing Strategy
 

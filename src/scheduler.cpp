@@ -39,6 +39,10 @@ void Scheduler::stop() {
     for (auto& worker : workers_) {
         worker->request_stop();
     }
+    
+    for (auto& worker : workers_) {
+        worker->join();
+    }
 }
 
 void Scheduler::notify_all_workers() {

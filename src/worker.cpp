@@ -14,6 +14,7 @@ Worker::Worker(std::size_t id, Scheduler& scheduler)
 
 Worker::~Worker() {
     request_stop();
+    join();
 }
 
 void Worker::start() {
@@ -21,16 +22,21 @@ void Worker::start() {
         return;
     }
     
+    stop_requested_.store(false, std::memory_order_release);
     running_.store(true, std::memory_order_release);
-    thread_ = std::jthread([this](std::stop_token stop_token) {
-        run(stop_token);
+    thread_ = std::make_unique<std::thread>([this]() {
+        run();
     });
 }
 
 void Worker::request_stop() {
-    if (thread_.joinable()) {
-        thread_.request_stop();
-        notify();
+    stop_requested_.store(true, std::memory_order_release);
+    notify();
+}
+
+void Worker::join() {
+    if (thread_ && thread_->joinable()) {
+        thread_->join();
     }
     running_.store(false, std::memory_order_release);
 }
@@ -43,8 +49,8 @@ void Worker::notify() {
     cv_.notify_one();
 }
 
-void Worker::run(std::stop_token stop_token) {
-    while (!stop_token.stop_requested()) {
+void Worker::run() {
+    while (!stop_requested_.load(std::memory_order_acquire)) {
         bool did_work = false;
         
         did_work = try_execute_local();
@@ -54,7 +60,7 @@ void Worker::run(std::stop_token stop_token) {
         }
         
         if (!did_work) {
-            wait_for_work(stop_token);
+            wait_for_work();
         }
     }
     
@@ -113,12 +119,12 @@ bool Worker::try_steal_task() {
     return false;
 }
 
-void Worker::wait_for_work(std::stop_token& stop_token) {
+void Worker::wait_for_work() {
     stats_.idle_cycles.fetch_add(1, std::memory_order_relaxed);
     
     std::unique_lock<std::mutex> lock(wait_mutex_);
-    cv_.wait_for(lock, stop_token, std::chrono::milliseconds(1), [this, &stop_token]() {
-        return !queue_.empty() || stop_token.stop_requested();
+    cv_.wait_for(lock, std::chrono::milliseconds(1), [this]() {
+        return !queue_.empty() || stop_requested_.load(std::memory_order_acquire);
     });
 }
 
