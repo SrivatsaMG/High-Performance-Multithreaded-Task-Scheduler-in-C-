@@ -1,2 +1,7 @@
+modules = ["cpp-clang14"]
 [agent]
 expertMode = true
+
+[nix]
+channel = "stable-25_05"
+packages = ["cmake", "gnumake", "gtest"]
